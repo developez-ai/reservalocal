@@ -23,7 +23,8 @@ export const fmtDateShort = (iso) =>
     weekday: 'short', day: 'numeric', month: 'short',
   });
 export const uid = () =>
-  `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  (crypto.randomUUID ? crypto.randomUUID()
+    : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
 
 export const STATUSES = {
   pendiente: { label: 'Pendiente', cls: 'st-pendiente' },

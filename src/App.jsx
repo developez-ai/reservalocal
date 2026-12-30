@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   OPENING_HOURS, SLOT_STEP_MIN, BOOKING_DAYS_AHEAD, SECTORS,
 } from './config/business.js';
@@ -6,6 +6,10 @@ import {
   loadState, saveState, resetState, todayISO, addDaysISO, minutesOf, hhmmOf,
   fmtDateLong, fmtDateShort, uid, STATUSES, BLOCKING_STATUSES,
 } from './lib/store.js';
+import {
+  IS_SUPABASE, DEMO_ADMIN_PIN, loadPublicState, bookRemote, cancelRemote,
+  signInBusiness, signOutBusiness, savedSession, loadOwnerData, syncOwnerState,
+} from './lib/data.js';
 
 // ---------- Lógica de disponibilidad ----------
 function overlaps(aStart, aEnd, bStart, bEnd) {
@@ -14,7 +18,7 @@ function overlaps(aStart, aEnd, bStart, bEnd) {
 
 function freeSlots(state, dateISO, service, professionalId) {
   const dow = new Date(`${dateISO}T12:00:00`).getDay();
-  const ranges = OPENING_HOURS[dow];
+  const ranges = (state.openingHours || OPENING_HOURS)[dow];
   if (!ranges || !service) return [];
   const now = new Date();
   const isToday = dateISO === todayISO();
@@ -45,8 +49,39 @@ export default function App() {
   const [state, setState] = useState(loadState);
   const [view, setView] = useState('cliente'); // cliente | negocio
   const [toast, setToast] = useState('');
+  const [remoteReady, setRemoteReady] = useState(!IS_SUPABASE);
+  const [remoteError, setRemoteError] = useState('');
+  const [session, setSession] = useState(() => (IS_SUPABASE ? savedSession() : null));
+  const [demoUnlocked, setDemoUnlocked] = useState(
+    () => sessionStorage.getItem('reservalocal-demo-unlocked') === '1');
+  const prevStateRef = useRef(null);
+  const ownerLoadedRef = useRef(false);
 
-  useEffect(() => { saveState(state); }, [state]);
+  // Modo Supabase: carga pública (negocio, servicios, disponibilidad).
+  // Si falla, se sigue en demo local y se avisa, sin romper la app.
+  useEffect(() => {
+    if (!IS_SUPABASE) return;
+    loadPublicState(todayISO(), addDaysISO(todayISO(), BOOKING_DAYS_AHEAD))
+      .then((remote) => { setState(remote); setRemoteReady(true); })
+      .catch((e) => {
+        setRemoteError(`No se pudo conectar con Supabase (${e.message}). Mostrando demo local.`);
+        setRemoteReady(true);
+      });
+  }, []);
+
+  useEffect(() => { if (!IS_SUPABASE) saveState(state); }, [state]);
+
+  // Con sesión del negocio, los cambios del panel se sincronizan a Supabase.
+  useEffect(() => {
+    const prev = prevStateRef.current;
+    prevStateRef.current = state;
+    if (!IS_SUPABASE || !session || !ownerLoadedRef.current || !prev) return;
+    const t = setTimeout(() => {
+      syncOwnerState(session, state, prev).catch((e) =>
+        showToast(`No se pudo guardar en Supabase: ${e.message}`));
+    }, 600);
+    return () => clearTimeout(t);
+  }, [state, session]);
   useEffect(() => {
     document.title = `${state.settings.name} — Reserva tu cita`;
     document.documentElement.style.setProperty('--brand', state.settings.color);
@@ -79,16 +114,43 @@ export default function App() {
       </header>
 
       <main className="wrap">
-        {view === 'cliente'
-          ? <ClientView state={state} setState={setState} showToast={showToast} />
-          : <AdminView state={state} setState={setState} showToast={showToast} />}
+        {remoteError && <p className="card banner-warn" role="alert">⚠️ {remoteError}</p>}
+        {!remoteReady
+          ? <section className="card"><p className="muted">Cargando agenda…</p></section>
+          : view === 'cliente'
+            ? <ClientView state={state} setState={setState} showToast={showToast} />
+            : (IS_SUPABASE ? Boolean(session) : demoUnlocked)
+              ? <AdminView state={state} setState={setState} showToast={showToast}
+                  session={session}
+                  onLogout={() => {
+                    signOutBusiness(); setSession(null); ownerLoadedRef.current = false;
+                    sessionStorage.removeItem('reservalocal-demo-unlocked');
+                    setDemoUnlocked(false); setView('cliente');
+                  }} />
+              : <AdminGate showToast={showToast}
+                  onDemoUnlock={() => {
+                    sessionStorage.setItem('reservalocal-demo-unlocked', '1');
+                    setDemoUnlocked(true);
+                  }}
+                  onLogin={async (email, password) => {
+                    const sess = await signInBusiness(email, password);
+                    const owner = await loadOwnerData(sess, state.negocioId);
+                    setState((prev) => ({ ...prev, ...owner }));
+                    ownerLoadedRef.current = true;
+                    prevStateRef.current = null;
+                    setSession(sess);
+                  }} />}
       </main>
 
       <footer className="footer">
-        <span>ReservaLocal · Demo local: los datos se guardan solo en este navegador.</span>
-        <button className="link" onClick={() => { setState(resetState()); showToast('Datos de ejemplo restablecidos'); }}>
-          Restablecer demo
-        </button>
+        <span>{IS_SUPABASE && !remoteError
+          ? 'ReservaLocal · Reservas en tiempo real con Supabase.'
+          : 'ReservaLocal · Demo local: los datos se guardan solo en este navegador.'}</span>
+        {!IS_SUPABASE && (
+          <button className="link" onClick={() => { setState(resetState()); showToast('Datos de ejemplo restablecidos'); }}>
+            Restablecer demo
+          </button>
+        )}
       </footer>
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
@@ -133,13 +195,13 @@ function ClientView({ state, setState, showToast }) {
   const myAppointments = state.appointments
     .filter((a) => state.myAppointmentIds.includes(a.id) && a.status !== 'cancelada')
     .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
-  const foundByPhone = lookupPhone.replace(/\D/g, '').length >= 9
+  const foundByPhone = !IS_SUPABASE && lookupPhone.replace(/\D/g, '').length >= 9
     ? state.appointments.filter((a) =>
         a.phone.replace(/\D/g, '') === lookupPhone.replace(/\D/g, '') &&
         a.status !== 'cancelada' && a.date >= todayISO())
     : [];
 
-  function book(e) {
+  async function book(e) {
     e.preventDefault();
     const chosen = slotOptions.find((s) => s.time === time);
     if (!service || !chosen) { showToast('Elige primero un hueco libre'); return; }
@@ -150,6 +212,15 @@ function ClientView({ state, setState, showToast }) {
       professionalId: chosen.proId, client: name.trim(), phone: phone.trim(),
       note: note.trim(), status: 'pendiente', createdAt: new Date().toISOString(),
     };
+    if (IS_SUPABASE && state.negocioId) {
+      try {
+        appt.id = await bookRemote({
+          serviceId, professionalId: chosen.proId, date, time,
+          name: appt.client, phone: appt.phone, note: appt.note,
+          duration: service.duration,
+        });
+      } catch (err) { showToast(err.message); return; }
+    }
     setState((s) => ({
       ...s,
       appointments: [...s.appointments, appt],
@@ -159,7 +230,10 @@ function ClientView({ state, setState, showToast }) {
     setTime(''); setNote('');
   }
 
-  function cancel(id) {
+  async function cancel(id) {
+    if (IS_SUPABASE && state.negocioId) {
+      try { await cancelRemote(id); } catch (err) { showToast(err.message); return; }
+    }
     setState((s) => ({
       ...s,
       appointments: s.appointments.map((a) => (a.id === id ? { ...a, status: 'cancelada' } : a)),
@@ -219,7 +293,7 @@ function ClientView({ state, setState, showToast }) {
         <h2><span className="step">3</span> Día y hora</h2>
         <div className="days" role="listbox" aria-label="Día de la cita">
           {days.map((d) => {
-            const closed = !OPENING_HOURS[new Date(`${d}T12:00:00`).getDay()];
+            const closed = !(state.openingHours || OPENING_HOURS)[new Date(`${d}T12:00:00`).getDay()];
             return (
               <button key={d} type="button" disabled={closed}
                 className={`day ${date === d ? 'on' : ''}`}
@@ -266,11 +340,16 @@ function ClientView({ state, setState, showToast }) {
         {myAppointments.length === 0 && foundByPhone.length === 0 && (
           <p className="muted">Aún no tienes citas desde este navegador. Si reservaste desde otro, búscalas con tu teléfono:</p>
         )}
-        <div className="form inline">
-          <label>Buscar por teléfono
-            <input value={lookupPhone} onChange={(e) => setLookupPhone(e.target.value)} placeholder="612 345 678" inputMode="tel" />
-          </label>
-        </div>
+        {!IS_SUPABASE && (
+          <div className="form inline">
+            <label>Buscar por teléfono
+              <input value={lookupPhone} onChange={(e) => setLookupPhone(e.target.value)} placeholder="612 345 678" inputMode="tel" />
+            </label>
+          </div>
+        )}
+        {IS_SUPABASE && myAppointments.length === 0 && (
+          <p className="muted small">Por privacidad, tus citas solo se ven en el navegador desde el que reservaste. Si necesitas cambiarla desde otro, llama al negocio.</p>
+        )}
         <AppointmentList state={state} items={[...myAppointments, ...foundByPhone.filter((a) => !myAppointments.some((m) => m.id === a.id))]}
           onCancel={cancel} />
       </section>
@@ -313,7 +392,7 @@ function AppointmentList({ state, items, onCancel, onStatus }) {
 }
 
 // ---------- Vista negocio ----------
-function AdminView({ state, setState, showToast }) {
+function AdminView({ state, setState, showToast, session, onLogout }) {
   const [tab, setTab] = useState('agenda');
   const [day, setDay] = useState(todayISO());
   const [range, setRange] = useState('dia'); // dia | semana
@@ -329,7 +408,7 @@ function AdminView({ state, setState, showToast }) {
   const cancellations = weekAppts.filter((a) => a.status === 'cancelada' || a.status === 'no_presentado').length;
   const revenue = activeWeek.reduce((sum, a) => sum + (serviceOf(state, a.serviceId)?.price || 0), 0);
   const openMinutes = weekDays.reduce((sum, d) => {
-    const ranges = OPENING_HOURS[new Date(`${d}T12:00:00`).getDay()] || [];
+    const ranges = (state.openingHours || OPENING_HOURS)[new Date(`${d}T12:00:00`).getDay()] || [];
     return sum + ranges.reduce((s, [o, c]) => s + minutesOf(c) - minutesOf(o), 0);
   }, 0) * Math.max(1, state.professionals.filter((p) => p.active).length);
   const bookedMinutes = activeWeek.reduce((sum, a) => sum + a.duration, 0);
@@ -355,7 +434,7 @@ function AdminView({ state, setState, showToast }) {
 
       <nav className="tabs" aria-label="Secciones del negocio">
         {[['agenda', 'Agenda'], ['bloqueos', 'Bloquear huecos'], ['servicios', 'Servicios'],
-          ['equipo', 'Equipo'], ['ajustes', 'Ajustes del negocio']].map(([k, label]) => (
+          ['equipo', 'Equipo'], ['ajustes', 'Ajustes del negocio'], ['ayuda', 'Ayuda']].map(([k, label]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
         ))}
       </nav>
@@ -387,6 +466,13 @@ function AdminView({ state, setState, showToast }) {
       {tab === 'servicios' && <ServicesAdmin state={state} setState={setState} showToast={showToast} />}
       {tab === 'equipo' && <TeamAdmin state={state} setState={setState} showToast={showToast} />}
       {tab === 'ajustes' && <SettingsAdmin state={state} setState={setState} showToast={showToast} />}
+      {tab === 'ayuda' && <HelpAdmin />}
+      <p className="muted small">
+        {IS_SUPABASE
+          ? <>Sesión del negocio: {session?.email}. Los cambios se guardan en Supabase.</>
+          : 'Modo demo: el PIN solo evita miradas curiosas, no es seguridad real.'}
+        {' '}<button type="button" className="link" onClick={onLogout}>Cerrar vista negocio</button>
+      </p>
     </>
   );
 }
@@ -543,6 +629,109 @@ function SettingsAdmin({ state, setState, showToast }) {
       </div>
       <button className="btn" onClick={() => showToast('Ajustes guardados en este navegador')}>Guardar ajustes</button>
       <p className="muted small">En un despliegue para un cliente, estos valores se fijan con variables de entorno (ver .env.example) para que la marca salga ya puesta.</p>
+    </section>
+  );
+}
+
+
+// ---------- Acceso a la vista negocio ----------
+// Demo: PIN configurable (VITE_DEMO_ADMIN_PIN), solo disuasorio.
+// Supabase: email + contraseña del negocio (Supabase Auth + RLS).
+function AdminGate({ showToast, onDemoUnlock, onLogin }) {
+  const [pin, setPin] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    if (!IS_SUPABASE) {
+      if (pin === DEMO_ADMIN_PIN) onDemoUnlock();
+      else showToast('PIN incorrecto');
+      return;
+    }
+    setBusy(true);
+    try { await onLogin(email.trim(), password); }
+    catch (err) { showToast(`No se pudo entrar: ${err.message}`); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <section className="card gate">
+      <h2>🔒 Vista negocio</h2>
+      {IS_SUPABASE ? (
+        <p className="muted">Entra con el email y la contraseña del negocio para ver y gestionar la agenda.</p>
+      ) : (
+        <p className="muted">
+          Estás en la <strong>demo</strong>: introduce el PIN de demostración
+          (por defecto <strong>1234</strong>, configurable con VITE_DEMO_ADMIN_PIN).
+          Es solo una barrera visual, <strong>no seguridad real</strong>; en producción
+          el acceso es con email y contraseña mediante Supabase.
+        </p>
+      )}
+      <form className="form" onSubmit={submit}>
+        {IS_SUPABASE ? (
+          <>
+            <label>Email del negocio
+              <input type="email" value={email} autoComplete="username"
+                onChange={(e) => setEmail(e.target.value)} placeholder="negocio@ejemplo.es" />
+            </label>
+            <label>Contraseña
+              <input type="password" value={password} autoComplete="current-password"
+                onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
+            </label>
+          </>
+        ) : (
+          <label>PIN de demostración
+            <input value={pin} inputMode="numeric" autoComplete="off"
+              onChange={(e) => setPin(e.target.value)} placeholder="1234" />
+          </label>
+        )}
+        <button className="btn full" type="submit" disabled={busy}>
+          {busy ? 'Entrando…' : 'Entrar'}
+        </button>
+      </form>
+    </section>
+  );
+}
+
+// ---------- Ayuda para el negocio ----------
+function HelpAdmin() {
+  return (
+    <section className="card help">
+      <h2>Ayuda rápida</h2>
+      <h3>Tu agenda</h3>
+      <p>En <strong>Agenda</strong> ves las citas del día o de la semana. Las reservas
+        nuevas entran como <strong>pendientes</strong>: confírmalas cuando las revises
+        (o llama al cliente si algo no cuadra). Al terminar, márcalas
+        <strong> completadas</strong>; si el cliente no aparece, <strong>no presentado</strong>,
+        para que las estadísticas reflejen la realidad.</p>
+      <h3>Estados de una cita</h3>
+      <ul>
+        <li><strong>Pendiente</strong>: recién reservada, ocupa el hueco.</li>
+        <li><strong>Confirmada</strong>: revisada por ti, ocupa el hueco.</li>
+        <li><strong>Completada</strong>: servicio realizado.</li>
+        <li><strong>Cancelada / No presentado</strong>: el hueco vuelve a quedar libre
+          para que otro cliente lo reserve.</li>
+      </ul>
+      <h3>Bloquear huecos</h3>
+      <p>En <strong>Bloquear huecos</strong> cierras vacaciones, formación o una tarde
+        libre, para todo el negocio o solo para un profesional. El cliente deja de
+        ver esos huecos al instante. Quita el bloqueo cuando vuelvas a abrir.</p>
+      <h3>Servicios y equipo</h3>
+      <p>Ajusta duración y precio en <strong>Servicios</strong> (la duración decide qué
+        huecos se ofrecen) y oculta lo que no quieras vender. En <strong>Equipo</strong>
+        añade profesionales u oculta a quien esté de baja: sus huecos desaparecen
+        de la reserva sin borrar su historial.</p>
+      <h3>Ajustes y marca</h3>
+      <p>Nombre, eslogan, sector, color, teléfono y dirección se cambian en
+        <strong> Ajustes del negocio</strong> y se ven al instante en la página de reserva.</p>
+      <h3>Consejos</h3>
+      <ul>
+        <li>Revisa las <strong>pendientes</strong> a primera hora: el contador de arriba te avisa.</li>
+        <li>Si un cliente cancela por teléfono, marca la cita cancelada para liberar el hueco.</li>
+        <li>Comparte el enlace de reserva en tu ficha de Google, Instagram y WhatsApp.</li>
+      </ul>
     </section>
   );
 }

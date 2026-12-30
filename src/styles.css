@@ -178,3 +178,10 @@ h2:first-child { margin-top: 0; }
   .view-switch { width: 100%; }
   .view-switch button { flex: 1; }
 }
+
+/* Acceso negocio, ayuda y avisos */
+.gate { max-width: 520px; margin: 0 auto; width: 100%; }
+.banner-warn { border-color: #f59e0b; background: #fffbeb; margin: 0; }
+.help h3 { margin: 1.1rem 0 .35rem; font-size: 1rem; color: var(--brand); }
+.help p, .help li { color: var(--ink); }
+.help ul { margin: .3rem 0 .6rem; padding-left: 1.2rem; display: grid; gap: .3rem; }
