@@ -1,155 +1,158 @@
 # ReservaLocal 📅
 
-**Reservas y citas online para negocios locales**, listo para personalizar y vender a
-peluquerías, clínicas, fisioterapeutas, talleres, centros de estética y cualquier
-negocio que trabaje con agenda. El cliente reserva en 30 segundos desde el móvil,
-sin llamar y sin esperas; el negocio ve su agenda ordenada y deja de perder citas
-por teléfono ocupado o fuera de horario.
+**Online bookings and appointments for local businesses** — hair salons, clinics,
+physiotherapists, workshops, beauty centres and any business that runs on a diary.
+Customers book in 30 seconds from their phone, no phone calls and no waiting;
+the business sees a tidy schedule and stops losing appointments to a busy line
+or out-of-hours calls.
 
-> Demo con datos ficticios («Estudio Brisa»). Sin datos personales reales ni secretos.
+[![License: MIT](https://img.shields.io/badge/License-MIT-teal.svg)](LICENSE)
+[![React](https://img.shields.io/badge/React-18-61dafb.svg?logo=react&logoColor=white)](https://react.dev)
+[![Vite](https://img.shields.io/badge/Vite-5-646cff.svg?logo=vite&logoColor=white)](https://vitejs.dev)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-## Qué incluye
+> 🌐 **Live demo:** https://developez-ai.github.io/reservalocal/
+> (fictional business «Estudio Brisa», demo data only — no real personal data, no secrets)
+>
+> 🇪🇸 [Versión en español](README.es.md)
 
-### Vista cliente (lo que ve quien reserva)
-- Elegir **servicio** (con duración y precio), **profesional** o «cualquiera»,
-  **día** (21 días vista, domingos cerrado) y **hora libre** real: los huecos
-  ocupados, bloqueados o ya pasados no aparecen.
-- Reservar con nombre y teléfono, con nota opcional para el negocio.
-- Pantalla de **confirmación** clara y sección **«Mis citas»** para ver y
-  **cancelar** la cita (también buscando por teléfono).
+## Screenshots
 
-### Vista negocio (panel del dueño, protegida)
-- En demo pide un **PIN de demostración** (1234 por defecto, configurable);
-  en producción, **email y contraseña** del negocio (Supabase Auth).
-- Pestaña **Ayuda** con guía rápida de agenda, estados y bloqueos.
-- **Estadísticas de la semana**: citas, ocupación, ingresos previstos,
-  cancelaciones/no presentados y pendientes de confirmar.
-- **Agenda del día y de la semana** con estado por cita:
-  pendiente → confirmada → completada, o cancelada / no presentado.
-- **Bloquear huecos** (vacaciones, formación…) para todo el negocio o por profesional.
-- **Servicios y equipo editables**: añadir, cambiar duración/precio, ocultar.
-- **Ajustes del negocio**: nombre, eslogan, sector, color de marca, teléfono y
-  dirección, con vista previa al instante.
+<!-- Screenshots coming soon. Drop images in docs/screenshots/ and uncomment:
+![Customer booking flow](docs/screenshots/booking.png)
+![Business dashboard](docs/screenshots/dashboard.png)
+-->
 
-### Personalización por cliente
-Cada negocio se adapta en minutos, sin tocar código:
-- Por **variables de entorno** al desplegar (ver `.env.example`): nombre, eslogan,
-  sector, color, teléfono y dirección.
-- O desde **Negocio → Ajustes** en la propia app.
-- Sectores preparados: peluquería/barbería, estética, clínica/salud, fisioterapia,
-  taller/automoción y genérico, cada uno con su color e icono.
-- Horario de apertura configurable en `src/config/business.js`.
+📸 *Screenshots coming soon — meanwhile, try the [live demo](https://developez-ai.github.io/reservalocal/).*
 
-## Cómo probarlo en local
+## Features
 
-Requisitos: Node.js 18 o superior.
+### Customer view (what people booking see)
+- Pick a **service** (with duration and price), a **professional** or "anyone",
+  a **day** (21 days ahead, closed on Sundays) and a genuinely **free time slot**:
+  taken, blocked or past slots simply don't appear.
+- Book with name and phone, plus an optional note for the business.
+- A clear **confirmation** screen and a **"My appointments"** section to view and
+  **cancel** a booking (also by searching with your phone number).
+
+### Business view (owner dashboard, protected)
+- In demo mode it asks for a **demo PIN** (1234 by default, configurable);
+  in production, the business's **email and password** (Supabase Auth).
+- A **Help** tab with a quick guide to the diary, statuses and blocks.
+- **Weekly stats**: appointments, occupancy, expected revenue,
+  cancellations/no-shows and bookings pending confirmation.
+- **Day and week diary** with a status per appointment:
+  pending → confirmed → completed, or cancelled / no-show.
+- **Block time slots** (holidays, training…) for the whole business or per professional.
+- **Editable services and team**: add, change duration/price, hide.
+- **Business settings**: name, slogan, sector, brand colour, phone and address,
+  with instant preview.
+
+### Per-client customisation
+Each business is adapted in minutes, without touching code:
+- Via **environment variables** at deploy time (see `.env.example`): name, slogan,
+  sector, colour, phone and address.
+- Or from **Business → Settings** inside the app itself.
+- Ready-made sectors: hairdressing/barber, beauty, clinic/health, physiotherapy,
+  workshop/automotive and generic, each with its own colour and icon.
+- Opening hours configurable in `src/config/business.js`.
+
+## Quick start
+
+Requirements: Node.js 18 or newer.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Abre la URL que muestra Vite (normalmente `http://localhost:5173`).
-La app funciona en **modo demo local**: los datos de ejemplo se guardan en el
-`localStorage` del navegador, sin backend ni cuentas. El botón «Restablecer demo»
-del pie vuelve a los datos iniciales.
+Open the URL Vite prints (usually `http://localhost:5173`).
+The app runs in **local demo mode**: sample data lives in the browser's
+`localStorage`, no backend and no accounts. The "Reset demo" button in the
+footer restores the initial data.
 
-Para generar la versión de producción:
+Production build:
 
 ```bash
-npm run build   # genera dist/, listo para cualquier hosting estático
+npm run build   # outputs dist/, ready for any static hosting
 ```
 
-## Cómo personalizarlo para un cliente
+## Demo mode vs production (Supabase)
 
-1. Copia `.env.example` como `.env` y pon nombre, eslogan, sector y color del negocio.
-2. Ajusta servicios, equipo y horario (desde el panel o en `src/lib/store.js` /
-   `src/config/business.js` para la semilla inicial).
-3. `npm run build` y despliega `dist/` (Cloudflare Pages, Vercel, Netlify…).
-   Un despliegue por negocio: datos aislados y marca propia.
+The app has two modes depending on environment variables:
 
-## Puesta en producción (Supabase + hosting gratuito)
+- **Demo** (no Supabase variables): data in `localStorage`, demo PIN on the
+  business view. Great for showing it off, not for real data. This is what the
+  [GitHub Pages demo](https://developez-ai.github.io/reservalocal/) runs.
+- **Production** (with `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and
+  `VITE_BUSINESS_SLUG`): appointments shared across devices, customers book/cancel
+  through secure functions and the business signs in with email and password.
+  Security comes from Row Level Security and the functions in
+  [`supabase/schema.sql`](supabase/schema.sql): the public only sees busy slots,
+  never other customers' names or phone numbers.
 
-La app tiene dos modos según variables de entorno:
+### Going live with a real business
 
-- **Demo** (sin variables de Supabase): datos en `localStorage`, PIN de
-  demostración en la vista negocio. Ideal para enseñar, no para datos reales.
-- **Producción** (con `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` y
-  `VITE_BUSINESS_SLUG`): citas compartidas entre dispositivos, el cliente
-  reserva/cancela con funciones seguras y el negocio entra con email y
-  contraseña. La seguridad la ponen Row Level Security y las funciones de
-  [`supabase/schema.sql`](supabase/schema.sql): el público solo ve huecos
-  ocupados, nunca nombres ni teléfonos de otros clientes.
+1. Create a free project at [supabase.com](https://supabase.com), open the
+   **SQL Editor**, paste all of `supabase/schema.sql` and press **Run**
+   (idempotent — safe to re-run without losing data).
+2. In **Authentication → Users → Add user**, create the business user with its
+   email and a strong password, and copy its **UUID**.
+3. In the **SQL Editor**, run the sign-up template at the end of `schema.sql`
+   with that UUID, the slug and the business details, and add its services and
+   professionals (or create them later from the dashboard).
+4. In **Project Settings → API**, copy the **Project URL** and the
+   **anon public key**. Never put the `service_role` key in the website.
+5. Deploy `dist/` to any static host (GitHub Pages via the included workflow,
+   Cloudflare Pages, Vercel, Netlify…) with the three `VITE_SUPABASE_*` /
+   `VITE_BUSINESS_SLUG` variables set, plus any `VITE_BUSINESS_*` branding.
+   One deployment per business: isolated data and its own brand.
 
-### Paso 1 — Crear el proyecto Supabase (gratis)
+Before handing it over, check: book from a phone and see it as pending in the
+dashboard; cancel from "My appointments" and see the slot free up; sign in to
+the business view and change a status, a service and a block, then reload;
+open the site in a private window and confirm no other customer's data shows.
 
-1. Entra en [supabase.com](https://supabase.com) y crea un proyecto
-   (plan Free; elige región cercana, p. ej. West EU).
-2. Ve a **SQL Editor**, pega todo el contenido de `supabase/schema.sql`
-   y pulsa **Run**. Es idempotente: puedes repetirlo sin borrar datos.
-3. Ve a **Authentication → Users → Add user** y crea el usuario del negocio
-   con su email y una contraseña fuerte. Copia su **UUID**.
-4. En **SQL Editor**, ejecuta la plantilla de alta del final de
-   `schema.sql` sustituyendo el UUID, el slug y los datos del negocio,
-   y añade sus servicios y profesionales (o créalos luego desde el panel).
-5. En **Project Settings → API** copia la **Project URL** y la
-   **anon public key**. Nunca uses la `service_role` key en la web.
+Notes: Supabase's free plan pauses a project after a week without use (it can be
+reactivated from the dashboard); with real bookings that shouldn't happen.
+Export the tables from the **Table Editor** now and then as a backup, or move
+to the Pro plan once paying clients arrive.
 
-### Paso 2 — Desplegar la web (Cloudflare Pages, gratis)
+> ⚠️ The Supabase layer is implemented and documented but has not yet been
+> exercised against a real Supabase project — the first production launch
+> should pass the checklist above.
 
-1. En [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages
-   → Create → Pages → Connect to Git**, elige el repositorio `reservalocal`.
-2. Ajustes de build: framework **Vite**, comando `npm run build`,
-   carpeta de salida `dist`.
-3. En **Settings → Environment variables** añade:
-   `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_BUSINESS_SLUG`
-   (el slug creado en el paso 1.4) y, si quieres, las `VITE_BUSINESS_*`
-   de marca. Vuelve a desplegar para que se apliquen.
-4. (Opcional) En **Custom domains** conecta el dominio del negocio.
+## Architecture
 
-Alternativa equivalente en **Vercel**: Import Project desde GitHub,
-framework Vite, mismas variables de entorno en Settings → Environment
-Variables, y Deploy.
+- **React 18 + Vite**, hand-written CSS (no frameworks), mobile-first responsive design.
+- `src/App.jsx` — customer booking flow and business dashboard UI.
+- `src/lib/data.js` — data layer with two backends behind one API:
+  local demo (`localStorage`) or Supabase (REST + Auth + RPC functions).
+- `src/lib/store.js` — demo seed data (fictional business, services, team, appointments).
+- `src/config/business.js` — branding, sector presets and opening hours.
+- `supabase/schema.sql` — tables, Row Level Security policies and the secure
+  booking/cancellation/availability functions.
+- No paid dependencies: infrastructure cost is close to zero in the demo phase,
+  and one deployment per business keeps every client's data isolated.
 
-### Paso 3 — Comprobar antes de entregar
+## Roadmap
 
-- [ ] Reserva una cita desde el móvil: aparece como pendiente en el panel.
-- [ ] Cancélala desde «Mis citas»: el hueco vuelve a quedar libre.
-- [ ] Entra en «Vista negocio» con el email/contraseña creados y cambia
-      un estado, un servicio y un bloqueo; recarga y comprueba que persisten.
-- [ ] Abre la web en ventana privada: no se ven datos de otros clientes.
-- [ ] Deja servicios, equipo, horario y marca definitivos del negocio.
+Done: complete local demo plus the **Supabase** production layer (schema with
+RLS, secure booking/cancellation, password sign-in for the business and
+dashboard sync), ready to deploy on free accounts following the steps above.
 
-Notas: el plan gratuito de Supabase pausa el proyecto tras una semana sin
-uso (se reactiva desde el panel); con reservas reales no debería pausarse.
-Haz copia de seguridad exportando las tablas desde **Table Editor** de vez
-en cuando, o pasa al plan Pro cuando haya clientes pagando.
+Planned, **not implemented yet**:
 
-## Modelo comercial orientativo
+- [ ] **WhatsApp/email reminders** and automatic booking confirmation.
+- [ ] Payments/deposit to reduce no-shows (Stripe/Bizum).
+- [ ] Multi-business dashboard for selling to several clients from one install
+      (the schema already supports it: each business has its owner and slug).
+- [ ] Screenshots and a short demo video in this README.
 
-- **Instalación y puesta en marcha**: 199–299 € (personalización, servicios,
-  equipo, formación de 30 minutos).
-- **Cuota mensual**: 29–49 €/mes (alojamiento, soporte y pequeñas mejoras).
-- Argumento de venta: cada cita que entra fuera de horario o sin interrumpir el
-  trabajo ya paga la cuota; y las cancelaciones a tiempo liberan huecos vendibles.
+## Contributing
 
-## Roadmap honesto
+Issues and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Hecho: demo local completa y capa de producción con **Supabase** (esquema con
-RLS, reserva/cancelación seguras, acceso del negocio con contraseña y
-sincronización del panel), lista para desplegar con las cuentas gratuitas
-del negocio siguiendo los pasos de arriba. Aún no probado contra un proyecto
-Supabase real: la primera puesta en producción debe pasar la lista de
-comprobación del Paso 3.
+## License
 
-Pendiente, **aún no implementado**:
-
-- [ ] **Recordatorios por WhatsApp/email** y confirmación automática de la cita.
-- [ ] Pagos/señal para reducir no presentados (Stripe/Bizum).
-- [ ] Panel multi-negocio si se vende a varios clientes desde una sola instalación
-      (el esquema ya lo admite: cada negocio tiene su dueño y su slug).
-
-## Tecnología
-
-React 18 + Vite, CSS propio sin frameworks, diseño responsive pensado para móvil.
-Sin dependencias de pago: coste de infraestructura cercano a cero en la fase demo.
+[MIT](LICENSE) © Antonio Jesus Lopez Hidalgo
